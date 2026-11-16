@@ -1,289 +1,37 @@
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-} from 'react';
-
-import {
-  iniciarSessao,
-  obterSessao,
-  encerrarSessao,
-} from '../services/auth';
-
+import { createContext, useContext, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { iniciarSessao, obterSessao, encerrarSessao } from '../services/auth';
 import type { UsuarioAutenticado } from '../services/auth';
 
-import type {
-  RegistroIndicador,
-  AuditoriaEntrada,
-  HistoricoEntrada,
-} from '../types';
-
-import {
-  COMPETENCIAS,
-  COMPETENCIA_ATUAL_ID,
-  REGISTROS_INICIAIS,
-  AUDITORIA_INICIAL,
-} from '../data/mockData';
-
-interface AppContextValue {
-  verificandoSessao: boolean;
+interface Sessao {
   usuarioLogado: UsuarioAutenticado | null;
   autenticado: boolean;
-  usuarioAtual: string;
-  competenciaId: string;
-  competencias: typeof COMPETENCIAS;
-  registros: RegistroIndicador[];
-  auditoria: AuditoriaEntrada[];
+  verificandoSessao: boolean;
   entrar: (email: string, senha: string) => Promise<void>;
   sair: () => Promise<void>;
-  definirCompetencia: (id: string) => void;
-  salvarRascunho: (id: string, valor: number, observacoes?: string) => void;
-  enviarParaRevisao: (id: string) => void;
-  validarRegistro: (id: string) => void;
-  solicitarCorrecao: (id: string, motivo: string) => void;
-  devolverRegistro: (id: string, motivo: string) => void;
-  fecharCompetencia: (competenciaId: string) => void;
 }
+const AppContext = createContext<Sessao | null>(null);
 
-const AppContext = createContext<AppContextValue | undefined>(undefined);
-
-function agora(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(
-    d.getMinutes(),
-  )}`;
-}
-
-export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [usuarioLogado, setUsuarioLogado] =
-  useState<UsuarioAutenticado | null>(null);
-
-  const [verificandoSessao, setVerificandoSessao] =
-    useState(true);
-
-  const autenticado = usuarioLogado !== null;
-
-  //Recuperar Sessão ao recarregar pagina
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [usuarioLogado, setUsuario] = useState<UsuarioAutenticado | null>(null);
+  const [verificandoSessao, setVerificando] = useState(true);
   useEffect(() => {
-  let cancelado = false;
-
-    obterSessao()
-      .then((usuario) => {
-        if (!cancelado) {
-          setUsuarioLogado(usuario);
-        }
-      })
-      .catch(() => {
-        if (!cancelado) {
-          setUsuarioLogado(null);
-        }
-      })
-      .finally(() => {
-        if (!cancelado) {
-          setVerificandoSessao(false);
-        }
-      });
-
-    return () => {
-      cancelado = true;
-    };
+    let ativo = true;
+    obterSessao().then((u) => { if (ativo) setUsuario(u); }).catch(() => {
+      if (ativo) setUsuario(null);
+    }).finally(() => { if (ativo) setVerificando(false); });
+    return () => { ativo = false; };
   }, []);
-
   async function entrar(email: string, senha: string) {
     const usuario = await iniciarSessao(email, senha);
-    setUsuarioLogado(usuario);
+    setUsuario(usuario);
   }
-
-  async function sair() {
-    await encerrarSessao();
-    setUsuarioLogado(null);
-  }
-
-  const usuarioAtual = usuarioLogado?.nome ?? 'Usuário';
-
-  // Dados demonstrativos: permanecem locais até a criação das APIs de negócio.
-  const [competenciaId, setCompetenciaId] = useState(COMPETENCIA_ATUAL_ID);
-  const [registros, setRegistros] = useState<RegistroIndicador[]>(REGISTROS_INICIAIS);
-  const [auditoria, setAuditoria] = useState<AuditoriaEntrada[]>(AUDITORIA_INICIAL);
-  const [competencias, setCompetencias] = useState(COMPETENCIAS);
-
-
-  function registrarAuditoria(entrada: Omit<AuditoriaEntrada, 'id' | 'data' | 'horario'>) {
-    const [data, horario] = agora().split(' ');
-    setAuditoria((prev) => [
-      { ...entrada, id: `aud-${prev.length + 1}-${Date.now()}`, data, horario },
-      ...prev,
-    ]);
-  }
-
-  function atualizarRegistro(
-    id: string,
-    updater: (r: RegistroIndicador) => RegistroIndicador,
-  ) {
-    setRegistros((prev) => prev.map((r) => (r.id === id ? updater(r) : r)));
-  }
-
-  function addHistorico(r: RegistroIndicador, entrada: Omit<HistoricoEntrada, 'id'>): HistoricoEntrada[] {
-    return [{ ...entrada, id: `h-${r.id}-${r.historico.length + 1}` }, ...r.historico];
-  }
-
-const value: AppContextValue = {
-    autenticado,
-    verificandoSessao,
-    usuarioLogado,
-    usuarioAtual,
-    competenciaId,
-    competencias,
-    registros,
-    auditoria,
-    entrar,
-    sair,
-    definirCompetencia: (id) => setCompetenciaId(id),
-    salvarRascunho: (id, valor, observacoes) => {
-      atualizarRegistro(id, (r) => ({
-        ...r,
-        valorInformado: valor,
-        observacoes,
-        status: 'Rascunho',
-        dataAlteracao: agora().split(' ')[0],
-        historico: addHistorico(r, {
-          usuario: usuarioAtual,
-          dataHora: agora(),
-          valorAnterior: r.valorInformado !== null ? `${r.valorInformado}%` : '—',
-          novoValor: `${valor}% (rascunho)`,
-          motivo: 'Rascunho salvo (demonstração)',
-        }),
-      }));
-    },
-    enviarParaRevisao: (id) => {
-      const registro = registros.find((r) => r.id === id);
-      atualizarRegistro(id, (r) => ({
-        ...r,
-        status: 'Enviado',
-        dataAlteracao: agora().split(' ')[0],
-        historico: addHistorico(r, {
-          usuario: usuarioAtual,
-          dataHora: agora(),
-          valorAnterior: 'Rascunho',
-          novoValor: 'Enviado',
-          motivo: 'Enviado para homologação (demonstração)',
-        }),
-      }));
-      if (registro) {
-        registrarAuditoria({
-          usuario: usuarioAtual,
-          operacao: 'Indicador enviado',
-          registroAfetado: `${registro.indicadorCodigo} · ${registro.indicadorNome}`,
-          valorAnterior: 'Rascunho',
-          novoValor: 'Enviado',
-          localizacao: registro.unidadeId,
-        });
-      }
-    },
-    validarRegistro: (id) => {
-      const registro = registros.find((r) => r.id === id);
-      atualizarRegistro(id, (r) => ({
-        ...r,
-        status: 'Validado',
-        valorValidado: r.valorInformado,
-        pontos: r.valorInformado !== null ? Math.round(Math.min(r.valorInformado / r.meta, 1) * r.peso * 10) / 10 : null,
-        pontuacaoFinal: r.valorInformado !== null ? Math.round(Math.min(r.valorInformado / r.meta, 1) * r.peso * 10) / 10 : null,
-        dataAlteracao: agora().split(' ')[0],
-        historico: addHistorico(r, {
-          usuario: usuarioAtual,
-          dataHora: agora(),
-          valorAnterior: r.status,
-          novoValor: 'Validado',
-          motivo: 'Validado após conferência dos dados enviados',
-        }),
-      }));
-      if (registro) {
-        registrarAuditoria({
-          usuario: usuarioAtual,
-          operacao: 'Indicador validado',
-          registroAfetado: `${registro.indicadorCodigo} · ${registro.indicadorNome}`,
-          valorAnterior: registro.status,
-          novoValor: 'Validado',
-          localizacao: registro.unidadeId,
-        });
-      }
-    },
-    solicitarCorrecao: (id, motivo) => {
-      const registro = registros.find((r) => r.id === id);
-      atualizarRegistro(id, (r) => ({
-        ...r,
-        status: 'Em revisão',
-        observacoes: motivo,
-        dataAlteracao: agora().split(' ')[0],
-        historico: addHistorico(r, {
-          usuario: usuarioAtual,
-          dataHora: agora(),
-          valorAnterior: r.status,
-          novoValor: 'Em revisão',
-          motivo,
-        }),
-      }));
-      if (registro) {
-        registrarAuditoria({
-          usuario: usuarioAtual,
-          operacao: 'Correção solicitada',
-          registroAfetado: `${registro.indicadorCodigo} · ${registro.indicadorNome}`,
-          valorAnterior: registro.status,
-          novoValor: 'Em revisão',
-          localizacao: registro.unidadeId,
-        });
-      }
-    },
-    devolverRegistro: (id, motivo) => {
-      const registro = registros.find((r) => r.id === id);
-      atualizarRegistro(id, (r) => ({
-        ...r,
-        status: 'Devolvido',
-        observacoes: motivo,
-        dataAlteracao: agora().split(' ')[0],
-        historico: addHistorico(r, {
-          usuario: usuarioAtual,
-          dataHora: agora(),
-          valorAnterior: r.status,
-          novoValor: 'Devolvido',
-          motivo,
-        }),
-      }));
-      if (registro) {
-        registrarAuditoria({
-          usuario: usuarioAtual,
-          operacao: 'Indicador devolvido',
-          registroAfetado: `${registro.indicadorCodigo} · ${registro.indicadorNome}`,
-          valorAnterior: registro.status,
-          novoValor: 'Devolvido',
-          localizacao: registro.unidadeId,
-        });
-      }
-    },
-    fecharCompetencia: (compId) => {
-      setCompetencias((prev) =>
-        prev.map((c) => (c.id === compId ? { ...c, status: 'Fechado' } : c)),
-      );
-      registrarAuditoria({
-        usuario: usuarioAtual,
-        operacao: 'Competência fechada',
-        registroAfetado: `Competência ${compId}`,
-        valorAnterior: 'Em revisão',
-        novoValor: 'Fechado',
-        localizacao: 'Município',
-      });
-    },
-  };
-
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  async function sair() { await encerrarSessao(); setUsuario(null); }
+  return <AppContext.Provider value={{ usuarioLogado, autenticado: !!usuarioLogado,
+    verificandoSessao, entrar, sair }}>{children}</AppContext.Provider>;
 }
-
-export function useApp(): AppContextValue {
-  const ctx = useContext(AppContext);
-  if (!ctx) throw new Error('useApp deve ser usado dentro de AppProvider');
-  return ctx;
+export function useApp() {
+  const contexto = useContext(AppContext);
+  if (!contexto) throw new Error('useApp exige AppProvider');
+  return contexto;
 }
-
-

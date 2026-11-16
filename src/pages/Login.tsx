@@ -101,7 +101,7 @@ export function Login() {
 
         <p className="login-institucional">
           Sistema de Gestão da Gratificação por Desempenho.
-          As demais funcionalidades ainda utilizam dados demonstrativos.
+          Indicadores e regras indisponíveis ficam sinalizados no protótipo.
         </p>
       </div>
     </div>

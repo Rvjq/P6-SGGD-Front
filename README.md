@@ -1,123 +1,89 @@
-# SGGD — Sistema de Gestão da Gratificação por Desempenho
+# SGGD — Frontend
 
-Protótipo navegável (frontend, dados mockados) para apoiar o processo de avaliação, validação e
-cálculo da gratificação por desempenho de equipes de saúde. O objetivo desta versão é demonstrar o
-fluxo completo do sistema — do preenchimento dos indicadores pelo gestor de unidade até a validação,
-o cálculo da pontuação e o fechamento mensal da competência — para discussão com a equipe.
+Interface web do **Sistema de Gestão e Gratificação de Desempenho (SGGD)**, protótipo acadêmico voltado à avaliação CAM 1.2 de gestores, supervisores e coordenadores da Secretaria de Saúde do Recife (SESAU).
 
-**Não há backend, banco de dados ou autenticação real.** Todos os dados são fictícios e o estado das
-telas vive apenas na memória do navegador durante a sessão (ao recarregar a página, os dados voltam
-ao ponto inicial).
+**Stack:** React 19, TypeScript, Vite, React Router. O frontend utiliza as APIs Django/DRF do repositório `P6-SGGD-Back`; os dados operacionais, as permissões e as regras de negócio **não são definidos no React**.
 
-## O que o protótipo cobre
+## O que o sistema oferece hoje
 
-- **Login** simples (qualquer clique em "Entrar" acessa o sistema).
-- **Seletor de perfil** no topo, para alternar entre os quatro papéis sem precisar de múltiplos
-  logins:
-  - **Gestor de Unidade** — preenche indicadores da própria unidade, salva rascunhos e envia para
-    revisão.
-  - **Coordenador Distrital** — acompanha e valida as unidades do seu distrito.
-  - **SEAB/CAM (Monitoramento)** — visão consolidada do município, validação final e fechamento da
-    competência.
-  - **Configurador SAB** — administra o catálogo de indicadores, pesos, metas e vigências das regras.
-- **Dashboard** com indicadores pendentes/enviados/em revisão/validados e pontuação provisória,
-  variando conforme o perfil selecionado.
-- **Indicadores** — tabela com filtros (competência, distrito, tipo de unidade, status) e painel de
-  detalhes com o cálculo da pontuação explicado ("Como foi calculado?") e histórico do registro.
-- **Preenchimento** — formulário do gestor, com fluxo de status Rascunho → Enviado → Em revisão →
-  Devolvido → Validado → Fechado.
-- **Validação** — tela do coordenador e do SEAB/CAM, com ações de validar, solicitar correção e
-  devolver, representando o fluxo Gestor → Coordenador Distrital → SEAB/CAM.
-- **Fechamento** — ciclo Aberto → Em revisão → Fechado da competência, com bloqueio visual dos
-  valores após o fechamento.
-- **Configuração de Indicadores** — catálogo de indicadores e seção de vigência/versionamento das
-  regras (ex.: Portaria Jan-Jun/2026 vs. Jul-Dez/2026).
-- **Usuários e Permissões** — listagem de usuários e explicação do modelo de acesso (Papel + Escopo
-  territorial + Tipo de unidade).
-- **Auditoria** — histórico de operações do sistema, para rastreabilidade.
+| Área | Funcionalidades | Perfil |
+| --- | --- | --- |
+| Visão geral | Painel operacional com estados e progresso das tarefas de coleta | Registrador / Homologador |
+| Painel do Configurador | Contadores reais de usuários, unidades, distritos e normativa; progresso por Registrador e atalhos para os cadastros | Configurador |
+| Períodos | Abertura e encerramento das competências mensais | Configurador |
+| Atribuições | Designação de unidades ou distritos aos Registradores | Configurador |
+| Usuários | Consulta de contas e criação/gestão restrita de Registradores e Consultadores | Configurador |
+| Unidades e distritos | Consultas de registros do Cadastro e pessoas avaliadas com responsabilidade vigente | Configurador |
+| Pessoas avaliadas | Cadastro de gestores, supervisores e coordenadores | Configurador |
+| Responsabilidades | Associação entre pessoa, unidade/distrito, categoria e vigência | Configurador |
+| Normativa | Consulta da CAM 1.2, categorias, indicadores, subindicadores, pesos e regras | Configurador |
+| Coleta | Navegação **período → distrito → unidade → indicador**, preenchimento de subindicadores, rascunhos e envio | Registrador |
+| Homologação | Revisão de dados enviados, aprovação ou devolução justificada | Homologador |
 
-Todas as ações (salvar rascunho, enviar, validar, devolver, solicitar correção, fechar competência)
-atualizam o estado do protótipo em tempo real e ficam registradas na tela de Auditoria.
+O tipo de unidade determina a **categoria de avaliação da unidade**. Para gestores distritais, a categoria vem da responsabilidade cadastrada (`GG`, `SNA`, `SNB1` ou `SNB2`). Pessoas avaliadas **não são necessariamente contas de login**.
 
-## Tecnologia
+Os indicadores e campos apresentados ao Registrador são definidos pelo backend de acordo com a competência, os vínculos e a Normativa. Indicadores ainda não aferíveis aparecem como **indisponíveis**; não são convertidos automaticamente em nota zero.
 
-- [Vite](https://vitejs.dev/) + [React](https://react.dev/) + TypeScript
-- [React Router](https://reactrouter.com/) (`HashRouter`) para a navegação entre telas
-- CSS puro, organizado por componente/página (sem framework de UI)
-- Estado da aplicação em memória via React Context (`src/context/AppContext.tsx`), sem persistência
+## Como executar localmente
 
-## Estrutura do projeto
+**Requisitos:** Node.js compatível com as versões do `package.json`, npm e backend Django funcional em `http://127.0.0.1:8000`.
 
-```
-src/
-  types/         Tipos TypeScript compartilhados (indicadores, usuários, competências, etc.)
-  data/          Dados mockados centralizados (distritos, unidades, usuários, catálogo, registros)
-  context/       AppContext — perfil atual, competência atual e ações sobre os indicadores
-  utils/         Regras de escopo territorial (quem vê o quê, conforme o perfil)
-  components/    Sidebar, Header, Layout, badges de status, tabela de detalhes, fluxo de status
-  pages/         Uma página por tela do sistema (Login, Dashboard, Indicadores, Preenchimento, ...)
-  App.tsx        Rotas da aplicação
-  main.tsx       Ponto de entrada
+No PowerShell, dentro de `P6-SGGD-Front`:
+
+```powershell
+npm ci
+npm run dev
 ```
 
-## Como rodar localmente
+Abra o endereço apresentado pelo Vite no terminal. O arquivo `vite.config.ts` faz o proxy de `/api` para `http://127.0.0.1:8000` durante o desenvolvimento. O projeto utiliza `HashRouter`, então as páginas aparecem com `#/` na URL.
 
-Pré-requisitos: [Node.js](https://nodejs.org/) 18 ou superior (o protótipo foi criado e testado com
-Node 22) e o npm correspondente.
+Para conferir alterações:
 
-1. Abra a pasta do projeto no terminal (ou use o terminal integrado do VS Code).
-2. Instale as dependências (só é necessário na primeira vez, ou quando o `package.json` mudar):
-
-   ```bash
-   npm install
-   ```
-
-3. Inicie o servidor de desenvolvimento:
-
-   ```bash
-   npm run dev
-   ```
-
-4. Abra o endereço mostrado no terminal (por padrão [http://localhost:5173](http://localhost:5173))
-   no navegador.
-
-Para gerar uma build de produção (arquivos estáticos otimizados) e conferir que tudo compila sem
-erros:
-
-```bash
+```powershell
+npm run lint
 npm run build
 ```
 
-Os arquivos gerados ficam em `dist/`. Para servi-los localmente e conferir o resultado:
+`npm run build` executa a verificação TypeScript e o build de produção em `dist/`; `npm run preview` permite visualizar o build.
 
-```bash
-npm run preview
+## Autenticação e permissões
+
+- Login por **e-mail e senha** usando sessão Django e token CSRF.
+- A API `/api/auth/me/` informa o usuário, os papéis e as permissões vigentes.
+- Menus são filtrados por permissões em `src/config/navegacao.ts`; o **backend** é quem efetivamente autoriza cada operação.
+- O Configurador **não precisa de `is_staff=True` nem de acesso ao Django Admin** para usar suas telas. Ele não pode criar superusuários ou conceder a si mesmo privilégios administrativos.
+
+## Estrutura do frontend
+
+```text
+src/
+├── App.tsx                 # Rotas e proteção de acesso
+├── components/             # Navegação, cabeçalho, layout e estados
+├── config/navegacao.ts    # Itens de menu e permissões
+├── context/AppContext.tsx  # Sessão do usuário
+├── pages/                  # Dashboards, cadastros, coleta e homologação
+├── services/               # Clientes da API Django
+├── index.css               # Estilos globais, tokens e componentes visuais
+└── main.tsx
 ```
 
-## Como navegar no protótipo
+### Padrões de interface
 
-1. Na tela de login, clique em **Entrar** (não é necessário preencher usuário/senha reais).
-2. Você começa como **Gestor de Unidade**. Vá até **Preenchimento**, clique em **Preencher** em um
-   indicador, informe um valor e escolha **Salvar rascunho** ou **Enviar para revisão**.
-3. No topo da tela, troque o **perfil de visualização** para **Coordenador Distrital** (ou
-   **SEAB/CAM**) e acesse **Validação** para validar, solicitar correção ou devolver o indicador que
-   você acabou de enviar.
-4. Como **SEAB/CAM**, acesse **Fechamento** para acompanhar pendências e fechar a competência atual.
-5. Como **Configurador SAB**, acesse **Configuração de Indicadores** para ver o catálogo e as
-   vigências das regras, e **Usuários e Permissões** para ver o modelo de acesso.
-6. A qualquer momento, acesse **Auditoria** para ver o histórico de todas as ações realizadas durante
-   a sessão.
+- **Verde:** homologado; **violeta:** enviado; **azul:** em andamento; **vermelho:** devolvido; **cinza:** não iniciado ou indisponível.
+- Os estados sempre aparecem com **texto além da cor**.
+- Formulários e páginas consultam dados reais via `src/services/`; não há fluxo operacional sustentado por mocks.
+- Os cards do painel do Configurador abrem as listas reais de usuários, unidades, distritos e normativa.
 
-## Limitações conhecidas (por ser um protótipo)
+## Limitações assumidas no protótipo
 
-- Não há persistência: recarregar a página reinicia os dados para o estado inicial mockado.
-- Não há autenticação, permissões de segurança ou integração com sistemas externos reais.
-- O cálculo da pontuação é ilustrativo, não reflete a fórmula jurídica/oficial da gratificação.
-- O foco é desktop (telas a partir de 1366×768); não há otimização para dispositivos móveis.
+- A **Apuração** ainda não está integrada ao frontend: homologar dados **não significa calcular automaticamente a nota do gestor**.
+- Regras divergentes ou incompletas da CAM 1.2 são sinalizadas como pendentes/indisponíveis.
+- Atribuições de coleta ainda não possuem vigência específica por competência; isso deve ser revisto antes de uso operacional.
+- A homologação por equipe/distrito ainda precisa de controle granular de abrangência conforme o fluxo institucional.
+- Não há integração automática com sistemas externos da SESAU nem cálculo monetário da gratificação.
 
-## Próximos passos sugeridos
+## Segurança e compartilhamento
 
-- Conectar um backend real (API) para persistir indicadores, usuários e histórico.
-- Implementar autenticação e controle de acesso reais.
-- Refinar as regras de cálculo com a fórmula oficial da gratificação.
-- Adicionar exportação de dados (ex.: planilha ou PDF) a partir das telas de Indicadores e Auditoria.
+Não envie `.env`, senhas, banco de dados, `.git/`, `node_modules/` ou `dist/` em ZIPs para revisão. Mantenha o backend em ambiente de desenvolvimento e não use dados pessoais reais para testar sem a devida autorização.
+
+**Última revisão documental:** 16/11/2026. Este README descreve a implementação, não certifica a vigência normativa da CAM 1.2.

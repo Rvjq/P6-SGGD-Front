@@ -48,6 +48,13 @@ export async function api<T>(
 
       if (typeof dados.detail === 'string') {
         mensagem = dados.detail;
+      } else if (dados && typeof dados === 'object') {
+        const campos = Object.entries(dados as Record<string, unknown>);
+        const detalhes = campos.map(([campo, valor]) => {
+          const texto = Array.isArray(valor) ? valor.join(', ') : String(valor);
+          return `${campo}: ${texto}`;
+        });
+        if (detalhes.length) mensagem = detalhes.join(' · ');
       }
     } catch {
       // Mantém a mensagem HTTP padrão.
